@@ -17,6 +17,9 @@ pipeline {
             steps {
                 echo 'Fetching source code from GitHub...'
                 checkout scm
+
+                echo 'Building Git commit...'
+                sh 'git log -1 --oneline'
             }
         }
 
