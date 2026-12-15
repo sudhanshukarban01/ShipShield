@@ -7,6 +7,9 @@ pipeline {
         timeout(time: 15, unit: 'MINUTES')
         disableConcurrentBuilds()
     }
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
 
     stages {
 
