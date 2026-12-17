@@ -55,6 +55,30 @@ pipeline {
                 }
             }
         }
+        stage('SonarQube Analysis') {
+
+            environment {
+                SONAR_TOKEN = credentials('sonarqube-token')
+                SONAR_HOST_URL = 'http://127.0.0.1:9001'
+            }
+
+            steps {
+
+                echo 'Running SonarQube static code analysis...'
+
+                sh '''
+                    export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+                    export PATH="$JAVA_HOME/bin:/opt/homebrew/bin:$PATH"
+
+                    mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \\
+                        -Dsonar.projectKey=shipshield \\
+                        -Dsonar.projectName=ShipShield \\
+                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \\
+                        -Dsonar.qualitygate.wait=true \\
+                        -Dsonar.qualitygate.timeout=300
+                '''
+            }
+        }
 
         stage('Archive Artifacts') {
             steps {
