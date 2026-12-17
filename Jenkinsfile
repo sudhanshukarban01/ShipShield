@@ -71,7 +71,7 @@ pipeline {
                     export PATH="$JAVA_HOME/bin:/opt/homebrew/bin:$PATH"
 
                     mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \\
-                        -Dsonar.projectKey=shipshield \\
+                        -Dsonar.projectKey=ShipShield \\
                         -Dsonar.projectName=ShipShield \\
                         -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \\
                         -Dsonar.qualitygate.wait=true \\
