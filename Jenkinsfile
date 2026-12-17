@@ -70,6 +70,44 @@ pipeline {
                 }
             }
         }
+
+        stage('Dependency Scanning - Trivy') {
+
+            steps {
+
+                echo 'Scanning application dependencies...'
+
+                sh '''
+                    export PATH="/opt/homebrew/bin:$PATH"
+
+                    trivy --version
+
+                    trivy fs --scanners vuln \\
+                        --format json \\
+                        --output target/trivy-report.json \\
+                        target/shipshield-*.jar
+
+                    trivy convert --format table \\
+                        --severity HIGH,CRITICAL \\
+                        target/trivy-report.json
+
+                    trivy convert --format table \\
+                        --severity CRITICAL \\
+                        --exit-code 10 \\
+                        target/trivy-report.json
+                '''
+            }
+
+            post {
+                always {
+                    archiveArtifacts(
+                        artifacts: 'target/trivy-report.json',
+                        allowEmptyArchive: true
+                    )
+                }
+            }
+        }
+        
         stage('SonarQube Analysis') {
 
             environment {
