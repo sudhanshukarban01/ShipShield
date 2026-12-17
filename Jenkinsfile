@@ -22,6 +22,21 @@ pipeline {
                 sh 'git log -1 --oneline'
             }
         }
+        stage('Secret Scanning - Gitleaks') {
+
+            steps {
+
+                echo 'Scanning Git history for exposed secrets...'
+
+                sh '''
+                    export PATH="/opt/homebrew/bin:$PATH"
+
+                    gitleaks version
+
+                    gitleaks git . --redact --no-banner
+                '''
+            }
+        }
 
         stage('Verify Environment') {
             steps {
