@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipshield-config
+data:
+  SPRING_PROFILES_ACTIVE: "production"
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"

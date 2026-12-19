@@ -6,6 +6,14 @@ metadata:
 
 spec:
   replicas: 1
+  revisionHistoryLimit: 3
+  minReadySeconds: 5
+  progressDeadlineSeconds: 180
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
 
   selector:
     matchLabels:
@@ -18,10 +26,29 @@ spec:
 
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 
       containers:
         - name: shipshield
-          image: docker.io/sudhanshukarban/shipshield@sha256:f558fae03fc010d0d8aa13530162661d052042eca669d7973b34184ab5a72924
+          # Bootstrap release. Jenkins updates both the digest and APP_VERSION.
+          image: docker.io/sudhanshukarban/shipshield@sha256:7b0d42830b72ad1507f65a911dfc6ca982120d2606af0304b83b962411299cd8
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
 
           ports:
             - name: http
@@ -32,12 +59,8 @@ spec:
                 name: shipshield-config
 
           env:
-            - name: DEMO_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: shipshield-demo
-                  key: token
-                  optional: true
+            - name: APP_VERSION
+              value: "dceb86ac4bae"
 
           startupProbe:
             httpGet:
@@ -61,7 +84,7 @@ spec:
               port: http
             periodSeconds: 10
             timeoutSeconds: 2
-            failureThreshold: 3 
+            failureThreshold: 3
 
           resources:
             requests:

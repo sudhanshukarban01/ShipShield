@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipshield
+spec:
+  template:
+    spec:
+      containers:
+        - name: shipshield
+          env:
+            - name: DEMO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: shipshield-demo
+                  key: token
+                  optional: true

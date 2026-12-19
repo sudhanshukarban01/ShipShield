@@ -6,3 +6,5 @@ target/
 *.log
 .env
 .env.*
+*.kubeconfig
+shipshield-jenkins*.yaml

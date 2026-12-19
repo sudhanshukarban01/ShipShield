@@ -113,6 +113,20 @@ pipeline {
             }
         }
         
+        stage('Kubernetes manifest scan') {
+            steps {
+                sh '''
+                    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+                    scripts/scan-manifests.sh
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'target/trivy-k8s.json', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('SonarQube Analysis') {
 
             environment {
@@ -260,7 +274,12 @@ pipeline {
                         printf '%s' "$DOCKERHUB_TOKEN" |
                             docker login --username "$DOCKERHUB_USERNAME" --password-stdin
 
-                        docker push "$REMOTE_IMAGE"
+                        if ! docker push "$REMOTE_IMAGE" > target/docker-push.log; then
+                            cat target/docker-push.log
+                            exit 1
+                        fi
+                        cat target/docker-push.log
+                        scripts/release-record.sh "$DOCKERHUB_USERNAME/shipshield" "$IMAGE_TAG" target/docker-push.log
 
                         echo "Successfully published $REMOTE_IMAGE"
                     '''
@@ -273,9 +292,29 @@ pipeline {
                 echo 'Archiving JAR and coverage reports...'
 
                 archiveArtifacts(
-                    artifacts: 'target/*.jar, target/site/jacoco/**',
+                    artifacts: 'target/*.jar, target/site/jacoco/**, target/release.json',
                     fingerprint: true
                 )
+            }
+        }
+
+        stage('Deploy and smoke test staging') {
+            steps {
+                sh '''
+                    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+                    scripts/deploy.sh staging
+                '''
+                archiveArtifacts artifacts: 'target/staging-verified.json'
+            }
+        }
+
+        stage('Promote and verify production') {
+            steps {
+                sh '''
+                    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+                    scripts/deploy.sh production
+                '''
+                archiveArtifacts artifacts: 'target/production-verified.json'
             }
         }
     }
@@ -283,11 +322,11 @@ pipeline {
     post {
 
         success {
-            echo 'ShipShield CI pipeline completed successfully!'
+            echo 'ShipShield released to staging and production.'
         }
 
         failure {
-            echo 'ShipShield CI pipeline failed!'
+            echo 'Release failed. Check the failing stage and any rollback output.'
         }
     }
 }
