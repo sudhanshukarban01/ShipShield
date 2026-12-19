@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: shipshield
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: shipshield
+
+  template:
+    metadata:
+      labels:
+        app: shipshield
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: shipshield
+          image: docker.io/sudhanshukarban/shipshield@sha256:f558fae03fc010d0d8aa13530162661d052042eca669d7973b34184ab5a72924
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+
+            limits:
+              cpu: "1"
+              memory: 512Mi
