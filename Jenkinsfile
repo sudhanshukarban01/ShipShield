@@ -159,7 +159,7 @@ pipeline {
 
                     docker --version
 
-                    docker build -t "$IMAGE_NAME" .
+                    docker build --pull -t "$IMAGE_NAME" .
 
                     docker image inspect "$IMAGE_NAME" --format '{{.Id}}'
                 '''

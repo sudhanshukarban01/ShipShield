@@ -14,6 +14,11 @@ RUN java -Djarmode=tools -jar app.jar extract \
 
 FROM eclipse-temurin:17-jre-noble
 
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    --only-upgrade login passwd && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY --from=extractor /app/extracted/dependencies/ ./
