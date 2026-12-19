@@ -4,7 +4,7 @@ pipeline {
 
     options {
         skipDefaultCheckout()
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 25, unit: 'MINUTES')
         disableConcurrentBuilds()
     }
     triggers {
@@ -135,6 +135,85 @@ pipeline {
                         -Dsonar.qualitygate.wait=true \\
                         -Dsonar.qualitygate.timeout=300
                 '''
+            }
+        }
+
+        stage('Docker Image Build') {
+
+            steps {
+
+                script {
+
+                    env.IMAGE_TAG = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    env.IMAGE_NAME = "shipshield:${env.IMAGE_TAG}"
+
+                    echo "Building Docker image: ${env.IMAGE_NAME}"
+                }
+
+                sh '''
+                    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+
+                    docker --version
+
+                    docker build -t "$IMAGE_NAME" .
+
+                    docker image inspect "$IMAGE_NAME" --format '{{.Id}}'
+                '''
+            }
+        }
+        stage('Docker Image Scanning - Trivy') {
+
+            steps {
+
+                echo 'Scanning Docker image for vulnerabilities...'
+
+                sh '''
+                    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+
+                    trivy image --image-src docker \\
+                        --scanners vuln \\
+                        --timeout 10m \\
+                        --list-all-pkgs \\
+                        --format json \\
+                        --output target/trivy-image-report.json \\
+                        "$IMAGE_NAME"
+
+                    jq -e '
+                        any(.Results[]?;
+                            .Class == "os-pkgs"
+                            and (.Packages | length) > 0)
+                        and
+                        any(.Results[]?;
+                            .Type == "jar"
+                            and (.Packages | length) > 0)
+                    ' target/trivy-image-report.json
+
+                    trivy convert --scanners vuln \\
+                        --format table \\
+                        --severity HIGH,CRITICAL \\
+                        target/trivy-image-report.json
+
+                    trivy convert --scanners vuln \\
+                        --format table \\
+                        --severity CRITICAL \\
+                        --exit-code 10 \\
+                        target/trivy-image-report.json
+                '''
+            }
+
+            post {
+
+                always {
+
+                    archiveArtifacts(
+                        artifacts: 'target/trivy-image-report.json',
+                        allowEmptyArchive: true
+                    )
+                }
             }
         }
 
