@@ -83,15 +83,20 @@ pipeline {
                     trivy --version
 
                     trivy fs --scanners vuln \\
+                        --list-all-pkgs \\
                         --format json \\
                         --output target/trivy-report.json \\
-                        target/shipshield-*.jar
+                        pom.xml
 
-                    trivy convert --format table \\
+                    jq -e 'any(.Results[]?; .Type == "pom" and (.Packages | length) > 1)' target/trivy-report.json
+
+                    trivy convert --scanners vuln \\
+                        --format table \\
                         --severity HIGH,CRITICAL \\
                         target/trivy-report.json
 
-                    trivy convert --format table \\
+                    trivy convert --scanners vuln \\
+                        --format table \\
                         --severity CRITICAL \\
                         --exit-code 10 \\
                         target/trivy-report.json
