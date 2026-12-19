@@ -216,6 +216,57 @@ pipeline {
                 }
             }
         }
+        stage('Push to Docker Hub') {
+
+            steps {
+
+                echo 'Publishing approved image to Docker Hub...'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+
+                    sh '''
+                        set +x
+                        set -eu
+
+                        export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+
+                        REMOTE_IMAGE="$DOCKERHUB_USERNAME/shipshield:$IMAGE_TAG"
+
+                        SCANNED_ID=$(jq -er '.Metadata.ImageID' target/trivy-image-report.json)
+
+                        LOCAL_ID=$(docker image inspect "$IMAGE_NAME" --format '{{.Id}}')
+
+                        if [ "$SCANNED_ID" != "$LOCAL_ID" ]; then
+                            echo "Image does not match the scanned image"
+                            exit 1
+                        fi
+
+                        docker tag "$SCANNED_ID" "$REMOTE_IMAGE"
+
+                        export DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+
+                        TEMP_CONFIG=$(mktemp -d)
+                        trap 'rm -rf "$TEMP_CONFIG"' EXIT
+                        export DOCKER_CONFIG="$TEMP_CONFIG"
+
+                        echo '{"auths":{"https://index.docker.io/v1/":{}}}' > "$DOCKER_CONFIG/config.json"
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                            docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+                        docker push "$REMOTE_IMAGE"
+
+                        echo "Successfully published $REMOTE_IMAGE"
+                    '''
+                }
+            }
+        }
 
         stage('Archive Artifacts') {
             steps {
